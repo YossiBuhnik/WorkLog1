@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo, Fragment } from 'react';
 import { useRouter } from 'next/navigation';
-import { collection, getDocs, query, where } from 'firebase/firestore';
-import { Check, ChevronDown, ChevronUp, Paperclip } from 'lucide-react';
+import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { Check, ChevronDown, ChevronUp, Paperclip, Ban, CornerDownLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { db } from '@/lib/firebase/firebase';
 import { useAuth } from '@/lib/hooks/useAuth';
@@ -17,11 +17,16 @@ import {
   isMissingDocument,
   setReportDone,
   doneStatusFor,
+  rejectPettyCash,
+  inPeriod,
+  isCarriedOver,
 } from '@/lib/firebase/reports';
+import { createNotification } from '@/lib/firebase/firebaseUtils';
+import { notificationDate } from '@/lib/notifications';
 import { formatAmount } from '@/lib/firebase/attachments';
 import { TYPE_META, STATUS_META } from '@/lib/requestTypeMeta';
 
-type StatusFilter = 'all' | 'missing' | 'open' | 'handled' | 'paid';
+type StatusFilter = 'all' | 'missing' | 'open' | 'handled' | 'paid' | 'rejected';
 
 // Sick leave counts workdays (like vacation); reserve duty counts calendar days (like form 3010)
 const reportDays = (report: Request) => {
@@ -40,6 +45,8 @@ export default function OfficeDocuments() {
   const [loadingData, setLoadingData] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -97,6 +104,8 @@ export default function OfficeDocuments() {
     [reports]
   );
 
+  const rangeStart = month === 'all' ? new Date(year, 0, 1) : new Date(year, month, 1);
+
   const filtered = useMemo(() => {
     const rangeStart = month === 'all' ? new Date(year, 0, 1) : new Date(year, month, 1);
     const rangeEnd = month === 'all'
@@ -105,11 +114,8 @@ export default function OfficeDocuments() {
 
     return reports
       .filter((r) => r.status !== 'cancelled')
-      .filter((r) => {
-        const start = r.startDate.toDate();
-        const end = (r.endDate || r.startDate).toDate();
-        return start <= rangeEnd && end >= rangeStart;
-      })
+      // Unpaid petty cash is carried forward to the following months until it is paid
+      .filter((r) => inPeriod(r, rangeStart, rangeEnd))
       .filter((r) => typeFilter === 'all' || r.type === typeFilter)
       .filter((r) => employeeFilter === 'all' || r.employeeId === employeeFilter)
       .filter((r) => {
@@ -117,6 +123,7 @@ export default function OfficeDocuments() {
         if (statusFilter === 'open') return r.status === 'submitted';
         if (statusFilter === 'handled') return r.status === 'handled';
         if (statusFilter === 'paid') return r.status === 'paid';
+        if (statusFilter === 'rejected') return r.status === 'rejected';
         return true;
       })
       .sort((a, b) => b.startDate.seconds - a.startDate.seconds);
@@ -128,9 +135,42 @@ export default function OfficeDocuments() {
     setUpdatingId(report.id);
     try {
       await setReportDone(report, done, user.id);
-      setReports((list) => list.map((r) => (r.id === report.id ? { ...r, status: done ? doneStatusFor(r.type) : 'submitted' } : r)));
+      setReports((list) => list.map((r) => (r.id === report.id
+        ? { ...r, status: done ? doneStatusFor(r.type) : 'submitted', handledAt: done ? Timestamp.now() : null, rejectReason: null }
+        : r)));
     } catch (error) {
       console.error('Error updating report:', error);
+      toast.error(t('report.update.failed'));
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const confirmReject = async (report: Request) => {
+    if (!user) return;
+    setUpdatingId(report.id);
+    try {
+      await rejectPettyCash(report.id, rejectReason, user.id);
+      setReports((list) => list.map((r) => (r.id === report.id
+        ? { ...r, status: 'rejected', rejectReason: rejectReason.trim(), handledAt: Timestamp.now() }
+        : r)));
+      setRejectingId(null);
+      setRejectReason('');
+      // Let the employee know; a failed notification must not undo the rejection
+      try {
+        await createNotification({
+          userId: report.employeeId,
+          title: t('status.rejected'),
+          message: t('petty.cash.rejected.notif'),
+          relatedRequestId: report.id,
+          kind: 'request_status',
+          params: { type: report.type, status: 'rejected', date: notificationDate(report.startDate.toDate()) },
+        });
+      } catch (error) {
+        console.error('Error notifying employee:', error);
+      }
+    } catch (error) {
+      console.error('Error rejecting petty cash:', error);
       toast.error(t('report.update.failed'));
     } finally {
       setUpdatingId(null);
@@ -187,6 +227,7 @@ export default function OfficeDocuments() {
           ['open', t('status.submitted')],
           ['handled', t('status.handled')],
           ['paid', t('status.paid')],
+          ['rejected', t('status.rejected')],
         ] as [StatusFilter, string][]).map(([value, label]) => (
           <button
             key={value}
@@ -246,6 +287,12 @@ export default function OfficeDocuments() {
                         {report.endDate && report.endDate.toDate().toDateString() !== report.startDate.toDate().toDateString() && (
                           <> – {fmt(report.endDate.toDate())}</>
                         )}
+                        {month !== 'all' && isCarriedOver(report, rangeStart) && (
+                          <span className="mt-1 flex w-fit items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                            <CornerDownLeft className="h-3 w-3" />
+                            {t(report.status === 'submitted' ? 'petty.cash.carried' : 'petty.cash.carried.paid').replace('{month}', months[report.startDate.toDate().getMonth()])}
+                          </span>
+                        )}
                       </td>
                       <td className="td">{report.type === 'petty_cash' ? <span className="text-slate-300">—</span> : reportDays(report)}</td>
                       <td className="td whitespace-nowrap font-medium">
@@ -288,16 +335,63 @@ export default function OfficeDocuments() {
                               </div>
                             )}
                             <AttachmentList requestId={report.id} />
-                            <button
-                              onClick={() => toggleDone(report)}
-                              disabled={updatingId === report.id}
-                              className={report.status !== 'submitted' ? 'btn-soft' : 'inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50'}
-                            >
-                              {report.status === 'submitted' && <Check className="h-4 w-4" />}
-                              {report.status !== 'submitted'
-                                ? t('report.reopen')
-                                : t(report.type === 'petty_cash' ? 'petty.cash.mark.paid' : 'report.mark.handled')}
-                            </button>
+                            {report.status === 'rejected' && (
+                              <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-100" dir="auto">
+                                <span className="font-medium">{t('petty.cash.rejected.title')}</span>
+                                {report.rejectReason ? `: ${report.rejectReason}` : ''}
+                              </p>
+                            )}
+                            {rejectingId === report.id ? (
+                              <div className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-red-100">
+                                <label className="block text-sm font-medium text-slate-700" htmlFor={`reason-${report.id}`}>
+                                  {t('petty.cash.reject.reason')}
+                                </label>
+                                <input
+                                  id={`reason-${report.id}`}
+                                  value={rejectReason}
+                                  onChange={(e) => setRejectReason(e.target.value)}
+                                  maxLength={200}
+                                  dir="auto"
+                                  placeholder={t('petty.cash.reject.placeholder')}
+                                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => confirmReject(report)}
+                                    disabled={updatingId === report.id}
+                                    className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-700 disabled:opacity-50"
+                                  >
+                                    <Ban className="h-4 w-4" />
+                                    {t('petty.cash.reject.confirm')}
+                                  </button>
+                                  <button onClick={() => { setRejectingId(null); setRejectReason(''); }} className="btn-soft">
+                                    {t('cancel')}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  onClick={() => toggleDone(report)}
+                                  disabled={updatingId === report.id}
+                                  className={report.status !== 'submitted' ? 'btn-soft' : 'inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50'}
+                                >
+                                  {report.status === 'submitted' && <Check className="h-4 w-4" />}
+                                  {report.status !== 'submitted'
+                                    ? t('report.reopen')
+                                    : t(report.type === 'petty_cash' ? 'petty.cash.mark.paid' : 'report.mark.handled')}
+                                </button>
+                                {report.type === 'petty_cash' && report.status === 'submitted' && (
+                                  <button
+                                    onClick={() => { setRejectingId(report.id); setRejectReason(''); }}
+                                    className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-medium text-red-700 ring-1 ring-red-200 hover:bg-red-50"
+                                  >
+                                    <Ban className="h-4 w-4" />
+                                    {t('petty.cash.reject')}
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </td>
                       </tr>

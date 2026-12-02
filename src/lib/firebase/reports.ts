@@ -156,8 +156,54 @@ export const setReportDone = (request: Pick<Request, 'id' | 'type'>, done: boole
   updateDoc(doc(db, 'requests', request.id), {
     status: done ? doneStatusFor(request.type) : 'submitted',
     handledBy: done ? officeUserId : null,
+    // The paid date decides until which month an unpaid petty cash request is carried forward
+    handledAt: done ? Timestamp.now() : null,
+    rejectReason: null,
     updatedAt: Timestamp.now(),
   });
+
+/** Office: petty cash that will not be refunded (e.g. a private expense). Locks it for the employee. */
+export const rejectPettyCash = (requestId: string, reason: string, officeUserId: string) =>
+  updateDoc(doc(db, 'requests', requestId), {
+    status: 'rejected',
+    rejectReason: reason.trim(),
+    handledBy: officeUserId,
+    handledAt: Timestamp.now(),
+    updatedAt: Timestamp.now(),
+  });
+
+/**
+ * Last day a request belongs to a period (month / year view).
+ * Petty cash that is still open is carried forward month after month until the office marks it
+ * paid (or rejects it); a paid one stays listed until the month it was paid.
+ */
+export const periodEndOf = (request: Pick<Request, 'type' | 'status' | 'startDate' | 'endDate' | 'handledAt'>): Date => {
+  const start: Date = request.startDate.toDate();
+  if (request.type === 'petty_cash') {
+    if (request.status === 'submitted') return new Date(8640000000000000);
+    if (request.status === 'paid' && request.handledAt?.toDate) {
+      const paid: Date = request.handledAt.toDate();
+      return paid > start ? paid : start;
+    }
+    return start;
+  }
+  return (request.endDate || request.startDate).toDate();
+};
+
+/** True when the request belongs to the period [rangeStart, rangeEnd]. */
+export const inPeriod = (
+  request: Pick<Request, 'type' | 'status' | 'startDate' | 'endDate' | 'handledAt'>,
+  rangeStart: Date,
+  rangeEnd: Date
+) => {
+  const start = request.startDate?.toDate?.();
+  if (!start) return false;
+  return start <= rangeEnd && periodEndOf(request) >= rangeStart;
+};
+
+/** Petty cash listed in a later period than its receipt date (still unpaid, or paid later). */
+export const isCarriedOver = (request: Pick<Request, 'type' | 'startDate'>, rangeStart: Date) =>
+  request.type === 'petty_cash' && request.startDate.toDate() < rangeStart;
 
 /** Rounds to agorot (2 decimals) to avoid floating point leftovers like 10.000000001. */
 export const roundAmount = (amount: number) => Math.round(amount * 100) / 100;

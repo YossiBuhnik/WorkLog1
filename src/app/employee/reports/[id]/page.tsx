@@ -288,6 +288,12 @@ export default function ReportDetails() {
         {!editable && report.status === 'paid' && (
           <p className="text-sm text-slate-500">{t('petty.cash.locked.paid')}</p>
         )}
+        {report.status === 'rejected' && (
+          <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-100" dir="auto">
+            <span className="font-medium">{t('petty.cash.rejected.employee')}</span>
+            {report.rejectReason ? ` ${t('petty.cash.rejected.reason')}: ${report.rejectReason}` : ''}
+          </p>
+        )}
       </div>
 
       <div className="rounded-3xl bg-white p-5 sm:p-7 shadow-soft ring-1 ring-slate-100 space-y-4">

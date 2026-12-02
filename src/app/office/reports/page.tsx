@@ -11,7 +11,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 import { Download } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { countWorkdays, countCalendarDays } from '@/lib/workdays';
-import { requestTypeKey, isMissingDocument } from '@/lib/firebase/reports';
+import { requestTypeKey, isMissingDocument, inPeriod } from '@/lib/firebase/reports';
 import { formatAmount } from '@/lib/firebase/attachments';
 import { useLanguage } from '@/lib/contexts/LanguageContext';
 import type { SummaryRow, DetailRow } from '@/lib/excelReport';
@@ -111,12 +111,8 @@ export default function Reports() {
         : new Date(year, 11, 31, 23, 59, 59, 999);
       const dateFilter = { start: rangeStart, end: rangeEnd };
 
-      const overlapsRange = (request: Request) => {
-        const start = request.startDate?.toDate?.();
-        const end = request.endDate?.toDate?.() || start;
-        if (!start) return false;
-        return start <= rangeEnd && end >= rangeStart;
-      };
+      // Unpaid petty cash is carried forward to the following months until it is paid
+      const overlapsRange = (request: Request) => inPeriod(request, rangeStart, rangeEnd);
 
       // Filter requests for top-level stats
       const filteredRequests = requests.filter(overlapsRange);
@@ -187,7 +183,7 @@ export default function Reports() {
           const reserveDays = monthlyFilteredRequests
             .filter(r => r.type === 'reserve')
             .reduce((sum, r) => sum + countCalendarDays(r.startDate.toDate(), (r.endDate || r.startDate).toDate(), dateFilter), 0);
-          const pettyCash = monthlyFilteredRequests.filter(r => r.type === 'petty_cash');
+          const pettyCash = monthlyFilteredRequests.filter(r => r.type === 'petty_cash' && r.status !== 'rejected');
           const pettyCashTotal = pettyCash.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
           const pettyCashUnpaid = pettyCash.filter(r => r.status === 'submitted').reduce((sum, r) => sum + (r.totalAmount || 0), 0);
           const missingDocuments = monthlyFilteredRequests.filter(isMissingDocument).length;

@@ -33,6 +33,9 @@ export interface Request {
   attachmentCount?: number; // sick / reserve / petty cash: number of attached files (0 = missing document)
   totalAmount?: number; // petty cash: sum of all receipts (ILS)
   description?: string; // petty cash: what the money was spent on
+  handledBy?: string | null; // office user who marked it handled / paid / rejected
+  handledAt?: any; // when the office marked it handled / paid / rejected
+  rejectReason?: string | null; // petty cash the office will not refund: why
 }
 
 export interface Notification {

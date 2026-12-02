@@ -182,6 +182,12 @@ const pettyCash = [
     receipts: [{ amount: 250, name: 'קבלה דלק.pdf' }, { amount: 35.5, name: 'חניה.pdf' }] },
   { emp: 'noa', start: -18, description: 'ציוד משרדי', status: 'paid',
     receipts: [{ amount: 120, name: 'קבלה ציוד.pdf' }] },
+  // Older, still unpaid - must be carried forward into the current month
+  { emp: 'dana', start: -70, description: 'כלי עבודה', project: 'כביש 6 - קטע 18', status: 'submitted',
+    receipts: [{ amount: 89.9, name: 'קבלה כלים.pdf' }] },
+  // Paid in a later month than the receipt - listed from the receipt month until the paid month
+  { emp: 'avi', start: -50, paidDaysAgo: -20, description: 'ארוחת צוות', status: 'paid',
+    receipts: [{ amount: 310, name: 'קבלה מסעדה.pdf' }] },
 ];
 for (const pc of pettyCash) {
   const ref = db.collection('requests').doc();
@@ -197,7 +203,7 @@ for (const pc of pettyCash) {
     totalAmount: total,
     status: pc.status,
     attachmentCount: pc.receipts.length,
-    ...(pc.status === 'paid' ? { handledBy: ids.office } : {}),
+    ...(pc.status === 'paid' ? { handledBy: ids.office, handledAt: day(pc.paidDaysAgo ?? pc.start) } : {}),
     createdAt: day(pc.start),
     updatedAt: now,
   });
