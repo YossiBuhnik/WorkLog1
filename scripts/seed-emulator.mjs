@@ -252,7 +252,7 @@ const rDays = [3, 4, 5].map((n) => keyOf(toDate(n)));
 await rRef.set({
   id: rRef.id, createdBy: ids.noa, createdByName: 'נועה מזרחי', projectName: 'כביש 6 - קטע 18',
   startDate: rDays[0], endDate: rDays[2], shift: 'night', from: '22:00', to: '06:00', people: 2,
-  description: 'פיקוח על יציקת מעבר עילי, בדיקות שקיעה ולקיחת קוביות', contact: 'נועה 050-0000005',
+  description: 'פיקוח על יציקת מעבר עילי, בדיקות שקיעה ולקיחת קוביות', contact: 'נועה 050-0000005', location: 'https://waze.com/ul?ll=32.1450,34.8070&navigate=yes',
   status: 'open', createdAt: now, updatedAt: now,
 });
 const signupsSeed = [

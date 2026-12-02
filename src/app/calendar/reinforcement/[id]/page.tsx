@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import {
-  ArrowLeft, ArrowRight, Check, Hand, Loader2, Lock, Moon, Phone, Sun, Unlock, Users, X,
+  ArrowLeft, ArrowRight, Check, ExternalLink, Hand, Loader2, Lock, MapPin, Moon, Navigation, Phone, Sun, Unlock, Users, X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useTranslation } from '@/lib/hooks/useTranslation';
@@ -14,6 +14,7 @@ import {
   getReinforcement, getSignupsFor, coverageFor, daysOf, fromMinutes, isNightHours, parseKey, shiftLength,
   signupOffsets, setReinforcementStatus, signUp, cancelSignup, toMinutes, dateKey, Reinforcement, Signup,
 } from '@/lib/firebase/reinforcements';
+import { locationLabel, locationLinks } from '@/lib/location';
 
 // Unicode "left-to-right isolate" marks: keep a time range like 02:00–06:00 in order inside Hebrew text
 const LRI = String.fromCharCode(0x2066);
@@ -172,13 +173,17 @@ export default function ReinforcementPage() {
           </div>
           <div className="rounded-2xl bg-slate-50 p-3">
             <dt className="text-slate-500 flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{t('reinforcement.contact')}</dt>
-            <dd className="font-medium text-slate-900 break-words" dir="auto">{r.contact}</dd>
+            <dd className="font-medium text-slate-900 break-words" dir="auto">
+              {/* Keep phone numbers in one piece and left-to-right */}
+              {r.contact.split(/(\+?\d[\d-]{6,}\d)/).map((part, i) => (i % 2 ? <bdi key={i} dir="ltr" className="whitespace-nowrap">{part}</bdi> : part))}
+            </dd>
           </div>
         </dl>
         <div className="rounded-2xl bg-slate-50 p-3 text-sm">
           <p className="text-slate-500">{t('reinforcement.description')}</p>
           <p className="font-medium text-slate-900 whitespace-pre-line" dir="auto">{r.description}</p>
         </div>
+        {r.location && <LocationCard location={r.location} />}
       </section>
 
       {/* Coverage of one day */}
@@ -477,6 +482,38 @@ function SignupSheet({
             {t('cancel')}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Where the work is, with buttons that open Waze / Google Maps */
+function LocationCard({ location }: { location: string }) {
+  const { t } = useTranslation();
+  const links = locationLinks(location);
+  const label = locationLabel(location);
+  if (!links) return null;
+  const button = 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium';
+  return (
+    <div className="rounded-2xl bg-slate-50 p-3 text-sm space-y-2">
+      <p className="text-slate-500 flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{t('reinforcement.location')}</p>
+      {label && <p className="font-medium text-slate-900 whitespace-pre-line break-words" dir="auto">{label}</p>}
+      <div className="flex flex-wrap gap-2">
+        {links.waze && (
+          <a href={links.waze} target="_blank" rel="noopener noreferrer" className={`${button} bg-brand-navy text-white hover:bg-brand-navy-dark`}>
+            <Navigation className="h-4 w-4" />{t('reinforcement.navigate.waze')}
+          </a>
+        )}
+        {links.google && (
+          <a href={links.google} target="_blank" rel="noopener noreferrer" className={`${button} bg-white text-brand-navy ring-1 ring-slate-200 hover:bg-slate-100`}>
+            <MapPin className="h-4 w-4" />{t('reinforcement.open.google')}
+          </a>
+        )}
+        {links.link && (
+          <a href={links.link} target="_blank" rel="noopener noreferrer" className={`${button} bg-white text-brand-navy ring-1 ring-slate-200 hover:bg-slate-100`}>
+            <ExternalLink className="h-4 w-4" />{t('reinforcement.open.link')}
+          </a>
+        )}
       </div>
     </div>
   );

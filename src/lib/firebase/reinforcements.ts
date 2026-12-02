@@ -25,6 +25,8 @@ export interface Reinforcement {
   people: number;
   description: string;
   contact: string;
+  /** Optional: address, coordinates or a Waze / Google Maps link */
+  location?: string;
   status: 'open' | 'closed';
   createdAt?: any;
 }

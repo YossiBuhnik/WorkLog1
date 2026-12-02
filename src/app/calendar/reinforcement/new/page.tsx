@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Loader2, Minus, Moon, Plus, Send, Sun, Users } from 'lucide-react';
+import { Loader2, MapPin, Minus, Moon, Plus, Send, Sun, Users } from 'lucide-react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useTranslation } from '@/lib/hooks/useTranslation';
 import { createReinforcement, ShiftKind, daysOf, shiftLength } from '@/lib/firebase/reinforcements';
@@ -29,6 +29,7 @@ function NewReinforcementContent() {
   const [people, setPeople] = useState(1);
   const [description, setDescription] = useState('');
   const [contact, setContact] = useState('');
+  const [location, setLocation] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -69,6 +70,7 @@ function NewReinforcementContent() {
         people,
         description: description.trim(),
         contact: contact.trim(),
+        location: location.trim(),
       });
       toast.success(t('reinforcement.published'));
       router.push(`/calendar/reinforcement/${id}`);
@@ -197,6 +199,23 @@ function NewReinforcementContent() {
             className="field-input"
             placeholder={t('reinforcement.contact.placeholder')}
           />
+        </div>
+
+        <div>
+          <label className="field-label flex items-center gap-1.5">
+            <MapPin className="h-4 w-4 text-slate-400" />
+            {t('reinforcement.location')}
+            <span className="rounded-full bg-brand-blue-light px-2 py-0.5 text-[11px] font-medium text-brand-navy">{t('reinforcement.location.optional')}</span>
+          </label>
+          <input
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            maxLength={300}
+            className="field-input"
+            dir="auto"
+            placeholder={t('reinforcement.location.placeholder')}
+          />
+          <p className="mt-1.5 text-xs text-slate-500">{t('reinforcement.location.hint')}</p>
         </div>
 
         {days > 0 && (
