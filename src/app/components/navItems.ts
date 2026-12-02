@@ -1,4 +1,4 @@
-import { Home, Plus, ClipboardCheck, Building2, User, LucideIcon } from 'lucide-react';
+import { Home, Plus, ClipboardCheck, Building2, User, CalendarDays, LucideIcon } from 'lucide-react';
 import { canSubmitRequests } from '@/lib/roles';
 
 export interface NavItem {
@@ -16,6 +16,8 @@ export function navItemsFor(roles: string[] | undefined | null): NavItem[] {
   const items: NavItem[] = [];
   const canSubmit = canSubmitRequests(roles);
   if (canSubmit) items.push({ key: 'home', href: '/employee', labelKey: 'nav.home', icon: Home });
+  // Everyone sees the shared calendar (birthdays, reinforcement requests)
+  items.push({ key: 'calendar', href: '/calendar', labelKey: 'nav.calendar', icon: CalendarDays });
   if (roles?.includes('manager')) {
     items.push({ key: 'approvals', href: '/manager', labelKey: 'nav.approvals', icon: ClipboardCheck, badge: 'pending' });
   }

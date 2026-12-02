@@ -22,6 +22,14 @@ export const renderNotification = (n: Notification, t: T): { title: string; mess
       return { title: type, message: `${p.employeeName || ''}: ${p.from || ''} – ${p.to || ''}` };
     case 'request_cancelled':
       return { title: t('notif.request.cancelled'), message: `${p.employeeName ? `${p.employeeName}: ` : ''}${type} · ${p.date || ''}` };
+    case 'reinforcement_new':
+      return { title: t('notif.reinforcement.new'), message: fill(t('notif.reinforcement.new.text'), { name: p.employeeName || '', project: p.project || '', date: p.date || '', from: p.from || '', to: p.to || '' }) };
+    case 'reinforcement_signup':
+    case 'reinforcement_signoff':
+      return {
+        title: t(n.kind === 'reinforcement_signup' ? 'notif.reinforcement.signup' : 'notif.reinforcement.signoff'),
+        message: `${p.employeeName || ''}: ${p.project || ''} · ${p.date || ''} · ${p.from || ''}–${p.to || ''}`,
+      };
     default:
       return { title: n.title, message: n.message };
   }
@@ -29,7 +37,8 @@ export const renderNotification = (n: Notification, t: T): { title: string; mess
 
 /** Where clicking the notification should take the user. */
 export const notificationLink = (n: Notification) =>
-  n.kind === 'request_status' ? '/employee' : n.kind === 'request_submitted' ? '/manager' : n.kind ? '/manager/all-requests' : null;
+  n.kind?.startsWith('reinforcement_') && n.relatedRequestId ? `/calendar/reinforcement/${n.relatedRequestId}`
+  : n.kind === 'request_status' ? '/employee' : n.kind === 'request_submitted' ? '/manager' : n.kind ? '/manager/all-requests' : null;
 
 /** Date as shown in notifications, e.g. 12.10.2026 */
 export const notificationDate = (date: Date) => date.toLocaleDateString('he-IL');

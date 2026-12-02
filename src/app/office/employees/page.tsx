@@ -10,6 +10,8 @@ import { db } from '@/lib/firebase/firebase';
 import { getDocuments, updateUser, deleteDocument } from '@/lib/firebase/firebaseUtils';
 import { getVacationQuotasForYear, setVacationQuota, usedVacationDays } from '@/lib/firebase/vacationQuotas';
 import { canSubmitRequests } from '@/lib/roles';
+import { getBirthdates, setBirthdate } from '@/lib/firebase/birthdays';
+import { hebrewLabel } from '@/lib/hebrewDate';
 import { initialsOf } from '@/lib/initials';
 import { Request, User, UserRole } from '@/lib/types';
 
@@ -25,6 +27,7 @@ export default function EmployeesPage() {
   const [vacations, setVacations] = useState<Request[]>([]);
   const [quotas, setQuotas] = useState<Map<string, number>>(new Map());
   const [quotaDrafts, setQuotaDrafts] = useState<Record<string, string>>({});
+  const [birthdates, setBirthdates] = useState<Map<string, string>>(new Map());
   const [year, setYear] = useState(thisYear);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -51,7 +54,29 @@ export default function EmployeesPage() {
 
   useEffect(() => {
     fetchPeople();
+    getBirthdates()
+      .then(setBirthdates)
+      .catch((error) => console.error('Error loading dates of birth:', error));
   }, [fetchPeople]);
+
+  // Saved as soon as a full date is picked (or cleared)
+  const saveBirthdate = async (person: User, value: string) => {
+    if (!user || (value && !/^\d{4}-\d{2}-\d{2}$/.test(value))) return;
+    if ((birthdates.get(person.id) || '') === value) return;
+    try {
+      await setBirthdate(person.id, value || null, user.id);
+      setBirthdates((prev) => {
+        const next = new Map(prev);
+        if (value) next.set(person.id, value);
+        else next.delete(person.id);
+        return next;
+      });
+      toast.success(t('people.birthdate.saved'));
+    } catch (error) {
+      console.error('Error saving date of birth:', error);
+      toast.error(t('people.birthdate.failed'));
+    }
+  };
 
   useEffect(() => {
     setQuotaDrafts({});
@@ -170,6 +195,10 @@ export default function EmployeesPage() {
               <th className="th">{t('employee.name')}</th>
               <th className="th">{t('people.roles')}</th>
               <th className="th">
+                {t('people.birthdate')}
+                <span className="block font-normal text-slate-400">{t('people.birthdate.hint')}</span>
+              </th>
+              <th className="th">
                 {t('quota.title')} {year}
                 <span className="block font-normal text-slate-400">{t('quota.hint')}</span>
               </th>
@@ -246,6 +275,23 @@ export default function EmployeesPage() {
                         );
                       })}
                     </div>
+                  </td>
+                  <td className="td">
+                    <input
+                      type="date"
+                      defaultValue={birthdates.get(person.id) || ''}
+                      key={birthdates.get(person.id) || 'none'}
+                      max={new Date().toISOString().split('T')[0]}
+                      onBlur={(e) => saveBirthdate(person, e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                      className="select-input w-36"
+                      aria-label={t('people.birthdate')}
+                    />
+                    {birthdates.get(person.id) && (
+                      <span className="mt-1 block text-xs text-slate-500">
+                        {(() => { const [y, m, d] = birthdates.get(person.id)!.split('-').map(Number); return hebrewLabel(new Date(y, m - 1, d)); })()}
+                      </span>
+                    )}
                   </td>
                   <td className="td">
                     {submits ? (

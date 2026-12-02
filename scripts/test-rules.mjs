@@ -206,5 +206,44 @@ await expect('Office saves a negative quota', false, () => setDoc(Q(office.db, a
 await expect('Office saves a quota with extra fields', false, () => setDoc(Q(office.db, avi.uid), { ...quota(avi.uid, 10), roles: ['office'] }));
 await expect('Office removes a quota', true, () => deleteDoc(Q(office.db, dana.uid)));
 
+section('Birthdays - everyone sees day + month; only the office sees the year');
+const bday = (uid) => ({ userId: uid, month: 12, day: 10, hebrewMonth: 'Kislev', hebrewDay: 23, updatedAt: now(), updatedBy: office.uid });
+await expect('Office saves a birthday', true, () => setDoc(doc(office.db, 'birthdays', dana.uid), bday(dana.uid)));
+await expect('Office saves a full date of birth', true, () => setDoc(doc(office.db, 'birthdates', dana.uid), { userId: dana.uid, date: '1990-12-10', updatedAt: now(), updatedBy: office.uid }));
+await expect('Employee reads all birthdays (calendar)', true, () => getDocs(collection(avi.db, 'birthdays')));
+await expect('Employee reads a full date of birth', false, () => getDoc(doc(avi.db, 'birthdates', dana.uid)));
+await expect('Employee reads her own full date of birth', false, () => getDoc(doc(dana.db, 'birthdates', dana.uid)));
+await expect('Manager reads a full date of birth', false, () => getDoc(doc(manager.db, 'birthdates', dana.uid)));
+await expect('Employee changes her own birthday', false, () => setDoc(doc(dana.db, 'birthdays', dana.uid), bday(dana.uid)));
+await expect('Employee sets a birthday for someone else', false, () => setDoc(doc(avi.db, 'birthdays', avi.uid), bday(avi.uid)));
+
+section('Reinforcement requests - any employee asks, signs up only themselves');
+const RF = (db, id) => doc(db, 'reinforcements', id);
+const rfId = newId('rf');
+const reinforcement = (uid, extra = {}) => ({
+  id: rfId, createdBy: uid, createdByName: 'Test', projectName: 'Test', startDate: '2030-01-01', endDate: '2030-01-02',
+  shift: 'night', from: '22:00', to: '06:00', people: 2, description: 'Test', contact: 'Test', status: 'open',
+  createdAt: now(), updatedAt: now(), ...extra,
+});
+await expect('Employee asks for reinforcement', true, () => setDoc(RF(dana.db, rfId), reinforcement(dana.uid)));
+await expect('Employee asks in the name of someone else', false, () => setDoc(RF(dana.db, newId('rf')), reinforcement(avi.uid)));
+await expect('Employee creates an already closed request', false, () => setDoc(RF(dana.db, newId('rf')), reinforcement(dana.uid, { status: 'closed' })));
+await expect('Everyone reads the request', true, () => getDoc(RF(avi.db, rfId)));
+const SU = (db, id) => doc(db, 'reinforcementSignups', id);
+const signupDoc = (uid, id) => ({ id, reinforcementId: rfId, userId: uid, userName: 'Test', date: '2030-01-01', from: '22:00', to: '02:00', extraShiftId: null, createdAt: now() });
+const suId = newId('su');
+await expect('Employee signs up herself', true, () => setDoc(SU(avi.db, suId), signupDoc(avi.uid, suId)));
+await expect('Employee signs up someone else', false, () => { const id = newId('su'); return setDoc(SU(avi.db, id), signupDoc(dana.uid, id)); });
+await expect('Employee changes her signup (must cancel instead)', false, () => updateDoc(SU(avi.db, suId), { to: '06:00' }));
+await expect("Employee removes someone else's signup", false, () => deleteDoc(SU(dana.db, suId)));
+await expect('Someone else closes the request', false, () => updateDoc(RF(avi.db, rfId), { status: 'closed' }));
+await expect('Requester takes over the request', false, () => updateDoc(RF(dana.db, rfId), { createdBy: avi.uid }));
+await expect('Requester closes the request', true, () => updateDoc(RF(dana.db, rfId), { status: 'closed', updatedAt: now() }));
+await expect('Employee signs up to a closed request', false, () => { const id = newId('su'); return setDoc(SU(avi.db, id), signupDoc(avi.uid, id)); });
+await expect('Employee removes her own signup', true, () => deleteDoc(SU(avi.db, suId)));
+await expect('Manager reopens a request', true, () => updateDoc(RF(manager.db, rfId), { status: 'open', updatedAt: now() }));
+await expect('Employee deletes a request', false, () => deleteDoc(RF(dana.db, rfId)));
+await expect('Night signup: employee files a pending extra shift for herself', true, () => setDoc(R(avi.db, newId('rq')), shiftRequest(avi.uid, 'x', { reinforcementId: rfId })));
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

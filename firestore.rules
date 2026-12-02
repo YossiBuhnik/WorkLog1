@@ -110,6 +110,53 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['office']);
     }
 
+    // Birthdays for the shared calendar - day and month only (no year). Everyone reads; only the office writes - NEW
+    match /birthdays/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['office']);
+    }
+
+    // Full date of birth incl. year - office only - NEW
+    match /birthdates/{userId} {
+      allow read, write: if request.auth != null
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['office']);
+    }
+
+    // Reinforcement requests (תגבור) - any employee asks, everyone sees - NEW
+    match /reinforcements/{reinforcementId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.people is int
+        && request.resource.data.people >= 1
+        && request.resource.data.people <= 10;
+      // The requester (or a manager / the office) may edit or close it, but never change who asked
+      allow update: if request.auth != null
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.status in ['open', 'closed']
+        && (resource.data.createdBy == request.auth.uid
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['manager', 'office']));
+      allow delete: if false;
+    }
+
+    // Who signed up for which day and hours of a reinforcement request - NEW
+    match /reinforcementSignups/{signupId} {
+      allow read: if request.auth != null;
+      // Only yourself, only on an open request
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.reinforcementId is string
+        && get(/databases/$(database)/documents/reinforcements/$(request.resource.data.reinforcementId)).data.status == 'open';
+      allow update: if false;
+      // Remove your own signup; a manager / the office may remove any
+      allow delete: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['manager', 'office'])
+      );
+    }
+
     // WorkLogs collection
     match /workLogs/{logId} {
       allow read: if request.auth != null;

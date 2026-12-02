@@ -217,6 +217,65 @@ for (const pc of pettyCash) {
   }
 }
 
+// --- Birthdays (fake). The year stays in "birthdates" (office only); "birthdays" has day + month only ---
+const hebParts = (date) => {
+  const parts = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long' }).formatToParts(date);
+  return { day: Number(parts.find((p) => p.type === 'day').value), month: parts.find((p) => p.type === 'month').value };
+};
+const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const todayDate = toDate(0);
+// avi: a 1988 date whose HEBREW date is today (so a Hebrew birthday shows today)
+const todayHeb = hebParts(todayDate);
+let aviBirth = new Date(1988, 0, 1);
+for (let i = 0; i < 400; i++) {
+  const d = new Date(1988, 0, 1 + i);
+  const h = hebParts(d);
+  if (h.day === todayHeb.day && h.month === todayHeb.month) { aviBirth = d; break; }
+}
+const birthdates = {
+  dana: new Date(1990, todayDate.getMonth(), todayDate.getDate()), // Gregorian birthday today
+  avi: aviBirth,
+  noa: new Date(1995, toDate(6).getMonth(), toDate(6).getDate()), // in 6 days
+};
+for (const [key, date] of Object.entries(birthdates)) {
+  const heb = hebParts(date);
+  const meta = { updatedAt: now, updatedBy: ids.office };
+  await db.doc(`birthdates/${ids[key]}`).set({ userId: ids[key], date: keyOf(date), ...meta });
+  await db.doc(`birthdays/${ids[key]}`).set({
+    userId: ids[key], month: date.getMonth() + 1, day: date.getDate(), hebrewMonth: heb.month, hebrewDay: heb.day, ...meta,
+  });
+}
+
+// --- A reinforcement request (night shifts in 3 days, 2 people) with some signups ---
+const rRef = db.collection('reinforcements').doc();
+const rDays = [3, 4, 5].map((n) => keyOf(toDate(n)));
+await rRef.set({
+  id: rRef.id, createdBy: ids.noa, createdByName: 'נועה מזרחי', projectName: 'כביש 6 - קטע 18',
+  startDate: rDays[0], endDate: rDays[2], shift: 'night', from: '22:00', to: '06:00', people: 2,
+  description: 'פיקוח על יציקת מעבר עילי, בדיקות שקיעה ולקיחת קוביות', contact: 'נועה 050-0000005',
+  status: 'open', createdAt: now, updatedAt: now,
+});
+const signupsSeed = [
+  { emp: 'noa', name: 'נועה מזרחי', date: rDays[0], from: '22:00', to: '06:00' },
+  { emp: 'avi', name: 'אבי לוי', date: rDays[0], from: '22:00', to: '02:00' },
+  { emp: 'dana', name: 'דנה כהן', date: rDays[1], from: '22:00', to: '06:00' },
+  { emp: 'avi', name: 'אבי לוי', date: rDays[1], from: '22:00', to: '06:00' },
+];
+for (const su of signupsSeed) {
+  // Night hours -> a pending extra shift for the manager, like the site does
+  const shift = db.collection('requests').doc();
+  await shift.set({
+    id: shift.id, type: 'extra_shift', employeeId: ids[su.emp], managerId: ids.manager,
+    startDate: day(su.date), projectName: `כביש 6 - קטע 18 · ${su.from}–${su.to}`, reinforcementId: rRef.id,
+    status: 'pending', createdAt: now, updatedAt: now,
+  });
+  const ref = db.collection('reinforcementSignups').doc();
+  await ref.set({
+    id: ref.id, reinforcementId: rRef.id, userId: ids[su.emp], userName: su.name, date: su.date,
+    from: su.from, to: su.to, extraShiftId: shift.id, createdAt: now,
+  });
+}
+
 console.log(`Seeded ${people.length} users, ${requests.length} requests, ${reports.length} sick/reserve reports and ${pettyCash.length} petty cash requests into the LOCAL emulator.`);
 console.log('Log in at http://localhost:3000 with e.g. manager@test.local (password in scripts/seed-emulator.mjs).');
 process.exit(0);

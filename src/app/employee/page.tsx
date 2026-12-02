@@ -15,6 +15,7 @@ import { requestTypeKey, isReportType, isMissingDocument } from '@/lib/firebase/
 import { formatAmount } from '@/lib/firebase/attachments';
 import { getVacationQuota, usedVacationDays } from '@/lib/firebase/vacationQuotas';
 import { TYPE_META, TYPE_ORDER, STATUS_META } from '@/lib/requestTypeMeta';
+import TodayBirthdays from '../components/TodayBirthdays';
 
 type Filter = 'all' | 'open' | 'done';
 
@@ -167,6 +168,8 @@ export default function EmployeeDashboard() {
           </div>
         </div>
       </section>
+
+      <TodayBirthdays />
 
       {/* Things the employee must fix */}
       {missingDocs.length > 0 && (
