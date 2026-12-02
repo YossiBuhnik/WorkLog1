@@ -111,7 +111,7 @@ export default function Reports() {
         : new Date(year, 11, 31, 23, 59, 59, 999);
       const dateFilter = { start: rangeStart, end: rangeEnd };
 
-      // Unpaid petty cash is carried forward to the following months until it is paid
+      // Petty cash moves from month to month until it is paid (see pettyCashMonthDate)
       const overlapsRange = (request: Request) => inPeriod(request, rangeStart, rangeEnd);
 
       // Filter requests for top-level stats

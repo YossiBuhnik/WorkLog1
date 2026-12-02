@@ -114,7 +114,7 @@ export default function OfficeDocuments() {
 
     return reports
       .filter((r) => r.status !== 'cancelled')
-      // Unpaid petty cash is carried forward to the following months until it is paid
+      // Petty cash moves from month to month until it is paid (see pettyCashMonthDate)
       .filter((r) => inPeriod(r, rangeStart, rangeEnd))
       .filter((r) => typeFilter === 'all' || r.type === typeFilter)
       .filter((r) => employeeFilter === 'all' || r.employeeId === employeeFilter)

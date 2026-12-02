@@ -173,21 +173,20 @@ export const rejectPettyCash = (requestId: string, reason: string, officeUserId:
   });
 
 /**
- * Last day a request belongs to a period (month / year view).
- * Petty cash that is still open is carried forward month after month until the office marks it
- * paid (or rejects it); a paid one stays listed until the month it was paid.
+ * Petty cash belongs to one month at a time (it "moves" from month to month):
+ * - still open  -> the current month (a July receipt entered in November shows in November,
+ *   and if it is not paid in November it moves on to December);
+ * - paid / not refundable -> the month the office did it.
+ * Older requests without a handled date stay in their receipt month.
  */
-export const periodEndOf = (request: Pick<Request, 'type' | 'status' | 'startDate' | 'endDate' | 'handledAt'>): Date => {
+export const pettyCashMonthDate = (request: Pick<Request, 'status' | 'startDate' | 'handledAt'>): Date => {
   const start: Date = request.startDate.toDate();
-  if (request.type === 'petty_cash') {
-    if (request.status === 'submitted') return new Date(8640000000000000);
-    if (request.status === 'paid' && request.handledAt?.toDate) {
-      const paid: Date = request.handledAt.toDate();
-      return paid > start ? paid : start;
-    }
-    return start;
+  if (request.status === 'submitted') {
+    const now = new Date();
+    return now > start ? now : start;
   }
-  return (request.endDate || request.startDate).toDate();
+  const handled: Date | undefined = request.handledAt?.toDate?.();
+  return handled && handled > start ? handled : start;
 };
 
 /** True when the request belongs to the period [rangeStart, rangeEnd]. */
@@ -196,9 +195,14 @@ export const inPeriod = (
   rangeStart: Date,
   rangeEnd: Date
 ) => {
-  const start = request.startDate?.toDate?.();
+  const start: Date | undefined = request.startDate?.toDate?.();
   if (!start) return false;
-  return start <= rangeEnd && periodEndOf(request) >= rangeStart;
+  if (request.type === 'petty_cash') {
+    const when = pettyCashMonthDate(request);
+    return when >= rangeStart && when <= rangeEnd;
+  }
+  const end: Date = (request.endDate || request.startDate).toDate();
+  return start <= rangeEnd && end >= rangeStart;
 };
 
 /** Petty cash listed in a later period than its receipt date (still unpaid, or paid later). */

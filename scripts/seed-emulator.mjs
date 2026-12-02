@@ -182,10 +182,10 @@ const pettyCash = [
     receipts: [{ amount: 250, name: 'קבלה דלק.pdf' }, { amount: 35.5, name: 'חניה.pdf' }] },
   { emp: 'noa', start: -18, description: 'ציוד משרדי', status: 'paid',
     receipts: [{ amount: 120, name: 'קבלה ציוד.pdf' }] },
-  // Older, still unpaid - must be carried forward into the current month
+  // Older, still unpaid - must show in the current month (not in its receipt month)
   { emp: 'dana', start: -70, description: 'כלי עבודה', project: 'כביש 6 - קטע 18', status: 'submitted',
     receipts: [{ amount: 89.9, name: 'קבלה כלים.pdf' }] },
-  // Paid in a later month than the receipt - listed from the receipt month until the paid month
+  // Paid in a later month than the receipt - shows only in the month it was paid
   { emp: 'avi', start: -50, paidDaysAgo: -20, description: 'ארוחת צוות', status: 'paid',
     receipts: [{ amount: 310, name: 'קבלה מסעדה.pdf' }] },
 ];
