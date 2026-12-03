@@ -49,7 +49,7 @@ export interface Notification {
   // When set, the text is built from translations at display time (see src/lib/notifications.ts);
   // title/message remain as a fallback for older notifications.
   kind?: 'request_status' | 'request_submitted' | 'report_submitted' | 'request_cancelled'
-    | 'reinforcement_new' | 'reinforcement_signup' | 'reinforcement_signoff';
+    | 'reinforcement_new' | 'reinforcement_signup' | 'reinforcement_signoff' | 'reinforcement_day_removed';
   params?: Record<string, string>;
 }
 

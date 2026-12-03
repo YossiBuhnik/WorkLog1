@@ -30,6 +30,8 @@ export const renderNotification = (n: Notification, t: T): { title: string; mess
         title: t(n.kind === 'reinforcement_signup' ? 'notif.reinforcement.signup' : 'notif.reinforcement.signoff'),
         message: `${p.employeeName || ''}: ${p.project || ''} · ${p.date || ''} · ${p.from || ''}–${p.to || ''}`,
       };
+    case 'reinforcement_day_removed':
+      return { title: t('notif.reinforcement.day.removed'), message: fill(t('notif.reinforcement.day.removed.text'), { project: p.project || '', date: p.date || '' }) };
     default:
       return { title: n.title, message: n.message };
   }

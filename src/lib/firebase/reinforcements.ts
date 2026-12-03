@@ -1,6 +1,6 @@
 import { db } from './firebase';
 import {
-  collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, Timestamp,
+  collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, Timestamp, arrayUnion,
 } from 'firebase/firestore';
 import { createNotification, notifyManagers } from './firebaseUtils';
 import { canSubmitRequests } from '../roles';
@@ -27,6 +27,8 @@ export interface Reinforcement {
   contact: string;
   /** Optional: address, coordinates or a Waze / Google Maps link */
   location?: string;
+  /** Days inside the range that are not needed after all (yyyy-mm-dd), removed after publishing */
+  skipDays?: string[];
   status: 'open' | 'closed';
   createdAt?: any;
 }
@@ -71,15 +73,16 @@ export const signupOffsets = (r: Pick<Reinforcement, 'from' | 'to'>, s: Pick<Sig
   return { start, end: Math.min(end, shiftLength(r)) };
 };
 
-/** Every day of the request, as yyyy-mm-dd. */
-export const daysOf = (r: Pick<Reinforcement, 'startDate' | 'endDate'>) => {
+/** Every day of the request, as yyyy-mm-dd, without the days that were removed. */
+export const daysOf = (r: Pick<Reinforcement, 'startDate' | 'endDate'> & { skipDays?: string[] }) => {
+  const skip = new Set(r.skipDays || []);
   const days: string[] = [];
   const [y, m, d] = r.startDate.split('-').map(Number);
   const cur = new Date(y, m - 1, d);
   for (let i = 0; i < 62; i++) {
     const key = dateKey(cur);
     if (key > r.endDate) break;
-    days.push(key);
+    if (!skip.has(key)) days.push(key);
     cur.setDate(cur.getDate() + 1);
   }
   return days;
@@ -215,6 +218,32 @@ export const createReinforcement = async (data: NewReinforcement) => {
 
 export const setReinforcementStatus = (id: string, status: 'open' | 'closed') =>
   updateDoc(doc(db, R, id), { status, updatedAt: Timestamp.now() });
+
+/**
+ * Removes one day from a request (the requester, a manager or the office).
+ * Anyone signed up for that day loses the signup (and its pending extra shift) and gets a notification.
+ */
+export const removeReinforcementDay = async (r: Reinforcement, date: string, daySignups: Signup[]) => {
+  await updateDoc(doc(db, R, r.id), { skipDays: arrayUnion(date), updatedAt: Timestamp.now() });
+  await Promise.all(daySignups.map(async (signup) => {
+    await deleteDoc(doc(db, S, signup.id));
+    if (signup.extraShiftId) {
+      try {
+        await updateDoc(doc(db, 'requests', signup.extraShiftId), { status: 'cancelled', updatedAt: Timestamp.now() });
+      } catch (error) {
+        console.error('Error cancelling the extra shift:', error);
+      }
+    }
+    createNotification({
+      userId: signup.userId,
+      title: 'Reinforcement day removed',
+      message: `${r.projectName} · ${signup.date}`,
+      relatedRequestId: r.id,
+      kind: 'reinforcement_day_removed',
+      params: { project: r.projectName, date: shortDate(signup.date) },
+    }).catch((error) => console.error('Error notifying worker:', error));
+  }));
+};
 
 /**
  * Signs the user up for one day. Night hours first create a pending extra shift (the manager approves it),

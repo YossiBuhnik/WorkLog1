@@ -1318,5 +1318,12 @@ export const translations: Translations = {
   'notif.reinforcement.new': { en: 'Reinforcement needed', he: 'מבקשים תגבור' },
   'notif.reinforcement.new.text': { en: '{name}: {project} · {date} · {from}–{to}', he: '{name}: {project} · {date} · {from}–{to}' },
   'notif.reinforcement.signup': { en: 'Someone signed up to help', he: 'נרשמו לתגבור שלך' },
+  'notif.reinforcement.day.removed': { en: 'A reinforcement day was cancelled', he: 'יום תגבור בוטל' },
+  'notif.reinforcement.day.removed.text': { en: '{project} · {date}: the day is no longer needed, your signup was cancelled', he: '{project} · {date}: היום כבר לא נדרש, ההרשמה שלך בוטלה' },
+  'reinforcement.remove.day': { en: 'Remove this day', he: 'הסרת היום' },
+  'reinforcement.remove.day.confirm': { en: 'Remove {day} from the request?', he: 'להסיר את {day} מהבקשה?' },
+  'reinforcement.remove.day.confirm.signups': { en: '{n} signed up for this day. Their signups will be cancelled and they will be notified.', he: 'ליום הזה כבר נרשמו ({n}). ההרשמות שלהם יבוטלו והם יקבלו הודעה.' },
+  'reinforcement.day.removed': { en: 'The day was removed', he: 'היום הוסר' },
+  'reinforcement.without': { en: 'Without', he: 'בלי' },
   'notif.reinforcement.signoff': { en: 'A signup was cancelled', he: 'ביטלו הרשמה לתגבור שלך' },
 };

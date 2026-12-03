@@ -12,7 +12,7 @@ import { useTranslation } from '@/lib/hooks/useTranslation';
 import { useLanguage } from '@/lib/contexts/LanguageContext';
 import {
   getReinforcement, getSignupsFor, coverageFor, daysOf, fromMinutes, isNightHours, parseKey, shiftLength,
-  signupOffsets, setReinforcementStatus, signUp, cancelSignup, toMinutes, dateKey, Reinforcement, Signup,
+  signupOffsets, setReinforcementStatus, signUp, cancelSignup, removeReinforcementDay, toMinutes, dateKey, Reinforcement, Signup,
 } from '@/lib/firebase/reinforcements';
 import { locationLabel, locationLinks } from '@/lib/location';
 
@@ -110,6 +110,31 @@ export default function ReinforcementPage() {
     }
   };
 
+  // Days that can still be removed: open request, today or later, and never the last day left
+  const canRemoveDays = canManage && open && days.length > 1;
+  const todayKey = dateKey(new Date());
+
+  const removeDay = async (d: string) => {
+    const onDay = signups.filter((s) => s.date === d);
+    let question = t('reinforcement.remove.day.confirm').replace('{day}', fmtDay(d));
+    if (onDay.length) question += '\n' + t('reinforcement.remove.day.confirm.signups').replace('{n}', String(onDay.length));
+    if (!window.confirm(question)) return;
+    setBusy(true);
+    try {
+      await removeReinforcementDay(r, d, onDay);
+      const skipDays = [...(r.skipDays || []), d];
+      setR({ ...r, skipDays });
+      setSignups((list) => list.filter((s) => s.date !== d));
+      if (d === day) setDay(daysOf({ ...r, skipDays }).find((x) => x >= todayKey) || daysOf({ ...r, skipDays })[0]);
+      toast.success(t('reinforcement.day.removed'));
+    } catch (error) {
+      console.error('Error removing day:', error);
+      toast.error(t('report.update.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const removeSignup = async (signup: Signup) => {
     if (!window.confirm(t('reinforcement.cancel.confirm'))) return;
     setBusy(true);
@@ -158,6 +183,11 @@ export default function ReinforcementPage() {
             <dt className="text-slate-500">{t('dates')}</dt>
             <dd className="font-medium text-slate-900">
               {r.startDate === r.endDate ? fmtDay(r.startDate) : `${fmtDay(r.startDate)} – ${fmtDay(r.endDate)}`}
+              {!!r.skipDays?.length && (
+                <span className="block text-xs font-normal text-slate-500">
+                  {t('reinforcement.without')}: {[...r.skipDays].sort().map((d) => fmtDay(d)).join(', ')}
+                </span>
+              )}
             </dd>
           </div>
           <div className="rounded-2xl bg-slate-50 p-3">
@@ -191,21 +221,32 @@ export default function ReinforcementPage() {
         <h2 className="text-lg font-semibold text-slate-900">{t('reinforcement.coverage')}</h2>
 
         {days.length > 1 && (
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-2 pt-2 pb-1 [scrollbar-width:none]">
             {days.map((d) => {
               const full = (coverageByDay.get(d)?.missingHours || 0) === 0;
               const on = d === day;
               return (
-                <button
-                  key={d}
-                  onClick={() => setDay(d)}
-                  className={`shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition ${
-                    on ? 'bg-brand-navy text-white ring-brand-navy' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
-                  }`}
-                >
-                  {fmtDay(d)}
-                  {full && <Check className={`h-3.5 w-3.5 ${on ? 'text-emerald-300' : 'text-emerald-600'}`} />}
-                </button>
+                <div key={d} className="relative shrink-0">
+                  <button
+                    onClick={() => setDay(d)}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition ${
+                      on ? 'bg-brand-navy text-white ring-brand-navy' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
+                    }`}
+                  >
+                    {fmtDay(d)}
+                    {full && <Check className={`h-3.5 w-3.5 ${on ? 'text-emerald-300' : 'text-emerald-600'}`} />}
+                  </button>
+                  {canRemoveDays && d >= todayKey && (
+                    <button
+                      onClick={() => removeDay(d)}
+                      disabled={busy}
+                      className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-white text-slate-500 ring-1 ring-slate-300 shadow-sm flex items-center justify-center hover:bg-red-50 hover:text-red-600 hover:ring-red-200 disabled:opacity-50"
+                      aria-label={`${t('reinforcement.remove.day')} ${fmtDay(d)}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>

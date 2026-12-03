@@ -47,6 +47,14 @@ service cloud.firestore {
             && resource.data.status == 'submitted'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attachmentCount', 'totalAmount', 'updatedAt']))
         );
+      // The requester of a reinforcement may cancel the extra shifts created by signups to it
+      // (when a day is removed) - only cancel, nothing else - NEW
+      allow update: if request.auth != null
+        && (resource.data.get('reinforcementId', null) is string)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'cancelled'
+        && resource.data.status in ['pending', 'approved']
+        && get(/databases/$(database)/documents/reinforcements/$(resource.data.reinforcementId)).data.createdBy == request.auth.uid;
       // Deleting requests is not used by the site; only manager/office
       allow delete: if request.auth != null
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['manager', 'office']);
@@ -129,7 +137,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.status == 'open'
-        && request.resource.data.people is int
+        && (request.resource.data.people is int)
         && request.resource.data.people >= 1
         && request.resource.data.people <= 10;
       // The requester (or a manager / the office) may edit or close it, but never change who asked
@@ -147,12 +155,13 @@ service cloud.firestore {
       // Only yourself, only on an open request
       allow create: if request.auth != null
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.reinforcementId is string
+        && (request.resource.data.reinforcementId is string)
         && get(/databases/$(database)/documents/reinforcements/$(request.resource.data.reinforcementId)).data.status == 'open';
       allow update: if false;
-      // Remove your own signup; a manager / the office may remove any
+      // Remove your own signup; the requester (when removing a day) or a manager / the office may remove any
       allow delete: if request.auth != null && (
         resource.data.userId == request.auth.uid ||
+        get(/databases/$(database)/documents/reinforcements/$(resource.data.reinforcementId)).data.createdBy == request.auth.uid ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['manager', 'office'])
       );
     }
