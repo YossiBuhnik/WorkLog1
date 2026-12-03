@@ -6,7 +6,8 @@ import toast from 'react-hot-toast';
 import { Loader2, MapPin, Minus, Moon, Plus, Send, Sun, Users } from 'lucide-react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useTranslation } from '@/lib/hooks/useTranslation';
-import { createReinforcement, ShiftKind, daysOf, shiftLength } from '@/lib/firebase/reinforcements';
+import DateRangePicker from '@/app/components/DateRangePicker';
+import { createReinforcement, ShiftKind, daysOf, dateKey, shiftLength } from '@/lib/firebase/reinforcements';
 
 const PRESETS: Record<ShiftKind, { from: string; to: string }> = {
   day: { from: '07:00', to: '17:00' },
@@ -18,7 +19,10 @@ function NewReinforcementContent() {
   const searchParams = useSearchParams();
   const { user, loading } = useAuth();
   const { t } = useTranslation();
-  const initialDate = searchParams.get('date') || '';
+  const today = dateKey(new Date());
+  const dateParam = searchParams.get('date') || '';
+  // A day picked in the calendar; days that already passed start empty
+  const initialDate = dateParam >= today ? dateParam : '';
 
   const [projectName, setProjectName] = useState('');
   const [startDate, setStartDate] = useState(initialDate);
@@ -48,6 +52,10 @@ function NewReinforcementContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (!startDate || !endDate) {
+      toast.error(t('picker.required'));
+      return;
+    }
     if (endDate < startDate) {
       toast.error(t('error.end.before.start'));
       return;
@@ -106,28 +114,14 @@ function NewReinforcementContent() {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="field-label">{t('wizard.from')}</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => { setStartDate(e.target.value); if (!endDate || endDate < e.target.value) setEndDate(e.target.value); }}
-              required
-              className="field-input px-3"
-            />
-          </div>
-          <div>
-            <label className="field-label">{t('wizard.until')}</label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              required
-              min={startDate || undefined}
-              className="field-input px-3"
-            />
-          </div>
+        <div>
+          <label className="field-label">{t('reinforcement.dates')}</label>
+          <DateRangePicker
+            start={startDate}
+            end={endDate}
+            min={today}
+            onChange={(s, e) => { setStartDate(s); setEndDate(e); }}
+          />
         </div>
 
         <div>
