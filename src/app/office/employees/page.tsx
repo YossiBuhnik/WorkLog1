@@ -14,6 +14,12 @@ import { getBirthdates, setBirthdate } from '@/lib/firebase/birthdays';
 import { hebrewLabel } from '@/lib/hebrewDate';
 import { initialsOf } from '@/lib/initials';
 import { Request, User, UserRole } from '@/lib/types';
+import DateRangePicker from '@/app/components/DateRangePicker';
+
+const todayKey = (() => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+})();
 
 const ROLES: UserRole[] = ['employee', 'manager', 'office'];
 const round = (n: number) => Math.round(n * 10) / 10;
@@ -277,16 +283,28 @@ export default function EmployeesPage() {
                     </div>
                   </td>
                   <td className="td">
-                    <input
-                      type="date"
-                      defaultValue={birthdates.get(person.id) || ''}
-                      key={birthdates.get(person.id) || 'none'}
-                      max={new Date().toISOString().split('T')[0]}
-                      onBlur={(e) => saveBirthdate(person, e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                      className="select-input w-36"
-                      aria-label={t('people.birthdate')}
-                    />
+                    <div className="flex items-center gap-1">
+                      <DateRangePicker
+                        mode="single"
+                        yearSelect
+                        start={birthdates.get(person.id) || ''}
+                        onChange={(value) => saveBirthdate(person, value)}
+                        max={todayKey}
+                        placeholder="—"
+                        className="select-input w-40 py-1.5"
+                        ariaLabel={t('people.birthdate')}
+                      />
+                      {birthdates.get(person.id) && (
+                        <button
+                          type="button"
+                          onClick={() => saveBirthdate(person, '')}
+                          className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                          aria-label={t('picker.clear')}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                     {birthdates.get(person.id) && (
                       <span className="mt-1 block text-xs text-slate-500">
                         {(() => { const [y, m, d] = birthdates.get(person.id)!.split('-').map(Number); return hebrewLabel(new Date(y, m - 1, d)); })()}

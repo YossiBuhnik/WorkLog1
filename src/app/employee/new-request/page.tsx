@@ -19,6 +19,13 @@ import { useLanguage } from '@/lib/contexts/LanguageContext';
 import { countWorkdays } from '@/lib/workdays';
 import { TYPE_META, TYPE_ORDER } from '@/lib/requestTypeMeta';
 import { ArrowLeft, ArrowRight, CalendarDays, Loader2, Send } from 'lucide-react';
+import DateRangePicker from '@/app/components/DateRangePicker';
+
+/** Today as yyyy-mm-dd in local time */
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 type RequestType = 'vacation' | 'extra_shift' | 'sick' | 'reserve' | 'petty_cash';
 const TYPES_FROM_URL: RequestType[] = ['extra_shift', 'vacation', 'sick', 'reserve', 'petty_cash'];
@@ -107,6 +114,10 @@ function NewRequestContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!startDate || (hasRange && !endDate)) {
+      toast.error(t(hasRange ? 'picker.required' : 'picker.required.single'));
+      return;
+    }
     setSubmitting(true);
 
     if (!user) {
@@ -388,32 +399,20 @@ function NewRequestContent() {
           </>
         )}
 
-        <div className={hasRange ? 'grid grid-cols-2 gap-3' : ''}>
-          <div>
-            <label className="field-label">
-              {t(isPettyCash ? 'petty.cash.expense.date' : hasRange ? 'wizard.from' : 'wizard.shift.date')}
-            </label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              required
-              className="field-input px-3"
-            />
-          </div>
-          {hasRange && (
-            <div>
-              <label className="field-label">{t('wizard.until')}</label>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                required
-                min={startDate || (requestType === 'vacation' ? new Date().toISOString().split('T')[0] : undefined)}
-                className="field-input px-3"
-              />
-            </div>
-          )}
+        <div>
+          <label className="field-label">
+            {t(isPettyCash ? 'petty.cash.expense.date' : hasRange ? 'picker.days.label' : 'wizard.shift.date')}
+          </label>
+          <DateRangePicker
+            key={hasRange ? 'range' : 'single'}
+            mode={hasRange ? 'range' : 'single'}
+            start={startDate}
+            end={hasRange ? endDate : startDate}
+            onChange={(s, e) => { setStartDate(s); setEndDate(hasRange ? e : ''); }}
+            min={requestType === 'vacation' ? localToday() : undefined}
+            max={isPettyCash ? localToday() : undefined}
+            showCount={false}
+          />
         </div>
 
         {workdays !== null && (

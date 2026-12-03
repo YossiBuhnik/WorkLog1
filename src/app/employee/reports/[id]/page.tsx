@@ -28,6 +28,7 @@ import {
   parseDateInput,
   toDateInput,
 } from '@/lib/firebase/reports';
+import DateRangePicker from '@/app/components/DateRangePicker';
 
 export default function ReportDetails() {
   const router = useRouter();
@@ -224,26 +225,13 @@ export default function ReportDetails() {
           </dl>
         ) : editingDates ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="field-label">{t('wizard.from')}</label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="field-input px-3"
-                />
-              </div>
-              <div>
-                <label className="field-label">{t('wizard.until')}</label>
-                <input
-                  type="date"
-                  value={endDate}
-                  min={startDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="field-input px-3"
-                />
-              </div>
+            <div>
+              <label className="field-label">{t('picker.days.label')}</label>
+              <DateRangePicker
+                start={startDate}
+                end={endDate || startDate}
+                onChange={(s, e) => { setStartDate(s); setEndDate(e); }}
+              />
             </div>
             <div className="flex gap-2">
               <button

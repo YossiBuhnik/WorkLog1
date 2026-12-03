@@ -120,6 +120,7 @@ function NewReinforcementContent() {
             start={startDate}
             end={endDate}
             min={today}
+            maxDays={31}
             onChange={(s, e) => { setStartDate(s); setEndDate(e); }}
           />
         </div>
